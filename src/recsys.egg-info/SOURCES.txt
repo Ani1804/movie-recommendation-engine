@@ -1,9 +1,0 @@
-pyproject.toml
-src/recsys/__init__.py
-src/recsys/config.py
-src/recsys/io.py
-src/recsys.egg-info/PKG-INFO
-src/recsys.egg-info/SOURCES.txt
-src/recsys.egg-info/dependency_links.txt
-src/recsys.egg-info/top_level.txt
-tests/test_config.py
