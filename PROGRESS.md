@@ -2,7 +2,7 @@
 
 - [x] Phase 0 — Environment & scaffold
 - [x] Phase 1 — Ingest (25,000,095 ratings, 62,423 movies, genome 13,816x1,128, peak RSS 2.6 GB)
-- [ ] Phase 2 — EDA
+- [x] Phase 2 — EDA (9 figures, 8 findings on ML-25M; top 10% movies = 94% of ratings)
 - [ ] Phase 3 — Split & matrix
 - [ ] Phase 4 — Metrics & baselines
 - [ ] Phase 5 — Candidate retrieval
