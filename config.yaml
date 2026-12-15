@@ -1,0 +1,29 @@
+random_state: 42
+dev_mode: true
+dev_user_sample: 20000
+paths: {raw: data/raw, interim: data/interim, processed: data/processed, artifacts: artifacts, reports: reports}
+data:
+  positive_threshold: 4.0
+  min_user_positives: 10
+  min_item_ratings: 20
+split:
+  test_last_n: 5
+  valid_last_n: 5
+eval:
+  ks: [10, 20, 50]
+  eval_user_sample: 25000
+als:
+  factors: 64
+  regularization: 0.05
+  iterations: 20
+  alpha: 20.0
+itemknn: {neighbors: 100, shrinkage: 50}
+candidates: {als: 200, itemknn: 100, content: 50, popular_genre: 30, max_total: 300}
+ranker:
+  objective: lambdarank
+  optuna_trials: 30
+  optuna_timeout_sec: 1800
+rerank: {mmr_lambda: 0.8}
+web:
+  catalogue_size: 6000
+  embedding_decimals: 4
