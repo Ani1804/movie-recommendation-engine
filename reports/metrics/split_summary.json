@@ -1,0 +1,12 @@
+{
+  "users": 154019,
+  "items": 12126,
+  "interactions": {
+    "train": 10698767,
+    "valid": 770095,
+    "test": 770095,
+    "dropped_ties": 47848
+  },
+  "density_train": 0.005728512515281939,
+  "all_ratings_kept": 24287792
+}

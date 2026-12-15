@@ -7,12 +7,12 @@ import duckdb
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from recsys.config import Config, data_dir, dataset_name, load_config  # noqa: E402
-from recsys.io import setup_logging  # noqa: E402
+from recsys.config import Config, data_dir, dataset_name, load_config
+from recsys.io import setup_logging
 
 log = logging.getLogger("eda")
 C = "#2b6f77"
