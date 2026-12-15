@@ -1,6 +1,7 @@
 """Frozen config loaded from config.yaml."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,4 +34,18 @@ class Config:
 
 def load_config(path: str | Path | None = None) -> Config:
     with open(path or ROOT / "config.yaml") as f:
-        return Config(yaml.safe_load(f))
+        raw = yaml.safe_load(f)
+    if "RECSYS_DEV" in os.environ:  # lets a full run be launched without editing config.yaml
+        raw["dev_mode"] = os.environ["RECSYS_DEV"] == "1"
+    return Config(raw)
+
+
+def dataset_name(cfg: Config) -> str:
+    return "ml-latest-small" if cfg.dev else "ml-25m"
+
+
+def data_dir(cfg: Config, kind: str) -> Path:
+    """Per-dataset subfolder under interim/processed/artifacts so dev and full runs never mix."""
+    p = cfg.path(kind) / dataset_name(cfg)
+    p.mkdir(parents=True, exist_ok=True)
+    return p
