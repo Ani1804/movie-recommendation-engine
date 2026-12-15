@@ -13,3 +13,5 @@ web/.next/
 web/out/
 *.egg-info/
 reports/dev/
+web/test-results/
+web/playwright-report/
