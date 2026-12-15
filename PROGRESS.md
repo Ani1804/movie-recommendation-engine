@@ -1,7 +1,7 @@
 # Progress
 
 - [x] Phase 0 — Environment & scaffold
-- [ ] Phase 1 — Ingest
+- [x] Phase 1 — Ingest (25,000,095 ratings, 62,423 movies, genome 13,816x1,128, peak RSS 2.6 GB)
 - [ ] Phase 2 — EDA
 - [ ] Phase 3 — Split & matrix
 - [ ] Phase 4 — Metrics & baselines
