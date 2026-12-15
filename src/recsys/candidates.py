@@ -17,7 +17,7 @@ from recsys.config import Config, data_dir, load_config, report_dir
 from recsys.content import ContentModel, genre_matrix, item_vectors
 from recsys.io import read_json, setup_logging, write_json
 from recsys.itemknn import ItemKNN
-from recsys.matrix import Split, load_split
+from recsys.matrix import Split, load_split, recent_history
 
 log = logging.getLogger("candidates")
 SRC = ["als", "knn", "content", "popgenre"]
@@ -29,7 +29,9 @@ STAGES = {"valid": ("train", "valid"), "test": ("trainval", "test")}
 class Models:
     als: ALS
     knn: ItemKNN
-    content: ContentModel
+    content: ContentModel  # retrieval source: profile of the user's last 10 positives
+    content_full: ContentModel  # full-history profile (baseline and ranker feature)
+    recent: csr_matrix  # last 10 positives per user
     hist: csr_matrix
     pop: np.ndarray  # positive counts per item in `hist`
     G: np.ndarray  # item x genre multi-hot
@@ -60,7 +62,8 @@ def get_models(cfg: Config, split: Split, stage: str, vecs: np.ndarray | None = 
         knn.fit(hist)
         save_npz(f, knn.S)
     G, _ = genre_matrix(split)
-    return Models(als, knn, ContentModel(vecs).fit(hist), hist,
+    recent = recent_history(split, stage)
+    return Models(als, knn, ContentModel(vecs).fit(recent), ContentModel(vecs).fit(hist), recent, hist,
                   np.asarray(hist.sum(0)).ravel().astype(np.float32), G, vecs)
 
 
@@ -75,8 +78,10 @@ def batch_sources(m: Models, users: np.ndarray, sizes: dict) -> dict:
     """Dense scores, 0-based ranks and the union priority matrix for a batch of users."""
     seen = m.hist[users].tocoo()
     out: dict = {}
-    for name, model in (("als", m.als), ("knn", m.knn), ("content", m.content)):
-        S = np.array(model.score(users), dtype=np.float32, copy=True)
+    scorers = {"als": m.als.score, "knn": lambda u: (m.recent[u] @ m.knn.S).toarray(),
+               "content": m.content.score}
+    for name, fn in scorers.items():
+        S = np.array(fn(users), dtype=np.float32, copy=True)
         S[seen.row, seen.col] = -np.inf
         out[name] = (S, _ranks(S))
     share = np.asarray(m.hist[users] @ m.G)
@@ -94,6 +99,8 @@ def batch_sources(m: Models, users: np.ndarray, sizes: dict) -> dict:
         prio = np.minimum(prio, out[name][1] / np.float32(sizes[SIZE_KEY[name]]))
     prio[seen.row, seen.col] = np.inf
     out["prio"] = prio
+    out["knn_full"] = m.knn.score(users)
+    out["content_full"] = m.content_full.score(users)
     return out
 
 
@@ -115,6 +122,8 @@ def generate(cfg: Config, m: Models, users: np.ndarray, batch: int = 500) -> pd.
                 np.isfinite(S[rows, cols]), S[rows, cols], 0)
             d[f"{name}_rank"] = np.minimum(R[rows, cols], 10**6).astype(np.int32)
             d[f"src_{name}"] = (R[rows, cols] < sizes[SIZE_KEY[name]]).astype(np.int8)
+        d["knn_full_score"] = b["knn_full"][rows, cols].astype(np.float32)
+        d["content_full_score"] = b["content_full"][rows, cols].astype(np.float32)
         frames.append(pd.DataFrame(d))
     df = pd.concat(frames, ignore_index=True)
     df["n_sources"] = df[[f"src_{n}" for n in SRC]].sum(1).astype(np.int8)
@@ -133,7 +142,7 @@ def recall_curves(cfg: Config, m: Models, users: np.ndarray, truth: csr_matrix,
         u = users[s:s + batch]
         b = batch_sources(m, u, cfg["candidates"])
         t = truth[u].tocoo()
-        b["union"] = (None, _ranks(b["prio"]))
+        b["union"] = (None, _ranks(-b["prio"]))  # ascending priority = best first
         for n in ranks:
             ranks[n].append(b[n][1][t.row, t.col])
     curves = {}
@@ -157,12 +166,14 @@ def run(cfg: Config) -> None:
         df["label"] = label(df, truth)
         df.to_parquet(art / f"cands_{stage}.parquet")
         n_pos = truth[users].sum()
+        avg = int(round(len(df) / len(users)))
         res[stage] = {
+            "avg_size": avg,
             "candidates_per_user": len(df) / len(users),
             "union_recall_at_cap": float(df["label"].sum() / n_pos),
             "source_recall_at_own_size": {
                 n: float(df.loc[df[f"src_{n}"] == 1, "label"].sum() / n_pos) for n in SRC},
-            "curves": recall_curves(cfg, m, users, truth, sizes_n),
+            "curves": recall_curves(cfg, m, users, truth, sorted({*sizes_n, avg})),
         }
         log.info("%s: %s", stage, {k: v for k, v in res[stage].items() if k != "curves"})
     write_json(report_dir(cfg) / "metrics" / "candidates.json", res)
@@ -172,27 +183,31 @@ def run(cfg: Config) -> None:
 def plot_report(cfg: Config, res: dict, sizes_n: list[int]) -> None:
     t = res["test"]
     fig, ax = plt.subplots(figsize=(7, 4.2))
-    names = {"als": "ALS", "knn": "Item-kNN", "content": "Content", "popgenre": "Popular in genre",
+    names = {"als": "ALS", "knn": "Item-kNN (last 10)", "content": "Content", "popgenre": "Popular in genre",
              "union": "Union"}
     for n, lab in names.items():
         c = t["curves"][n]
         ax.plot(list(map(int, c)), list(c.values()), marker="o", lw=3 if n == "union" else 1.5,
                 label=lab, color="#111" if n == "union" else None)
+    ax.plot([t["avg_size"]], [t["union_recall_at_cap"]], "*", ms=14, color="#e3a73b", zorder=5,
+            label="Union as shipped")
     ax.set(xscale="log", xlabel="Candidate set size per user (log scale)",
            ylabel="Recall of test positives",
-           title="The union reaches higher recall than any single source at every size")
+           title="The union edges out ALS at its real operating point")
     ax.legend()
     fig.tight_layout()
     fig.savefig(report_dir(cfg) / "figures" / "candidate_recall.png", dpi=130)
     plt.close(fig)
     cap = cfg["candidates"]["max_total"]
     best = max(t["curves"][n][cap] for n in SRC)
+    avg = t["avg_size"]
+    same = t["curves"]["als"][avg]
     rows = "\n".join(f"| {n} | " + " | ".join(f"{t['curves'][n][N]:.3f}" for N in sizes_n) + " |"
                      for n in names)
     md = f"""# Candidate retrieval
 
-Sources: ALS top {cfg['candidates']['als']}, item-kNN top {cfg['candidates']['itemknn']}, content top
-{cfg['candidates']['content']}, popular-in-top-3-genres top {cfg['candidates']['popular_genre']}; union
+Sources: ALS top {cfg['candidates']['als']}, item-kNN top {cfg['candidates']['itemknn']} (neighbours of each user's
+last 10 positives), content top {cfg['candidates']['content']} (profile of the last 10 positives), popular-in-top-3-genres top {cfg['candidates']['popular_genre']}; union
 capped at {cap} per user.
 
 ![candidate recall](figures/candidate_recall.png)
@@ -206,6 +221,9 @@ Test recall by candidate set size (the union is ordered by normalised source ran
 - Union recall at the {cap}-item cap: **{t['union_recall_at_cap']:.3f}** with
   {t['candidates_per_user']:.0f} candidates per user on average.
 - Best single source at size {cap}: {best:.3f}.
+- At the union's real operating point ({avg} candidates per user) ALS alone recovers {same:.3f} against
+  **{t['union_recall_at_cap']:.3f}** for the union ({t['union_recall_at_cap'] - same:+.3f}). The gain is small
+  because ALS is strong; the other sources matter mainly as ranker features.
 - Validation (train-only models): union recall {res['valid']['union_recall_at_cap']:.3f}.
 """
     (report_dir(cfg) / "candidates.md").write_text(md)

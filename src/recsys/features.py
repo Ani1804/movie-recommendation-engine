@@ -14,7 +14,7 @@ from recsys.content import genre_matrix
 from recsys.matrix import Split
 
 RETRIEVAL = ["als_score", "als_logrank", "knn_score", "knn_logrank", "content_score",
-             "content_logrank", "popgenre_score", "popgenre_flag", "src_als", "src_knn", "src_content",
+             "content_logrank", "knn_full_score", "content_full_score", "popgenre_score", "popgenre_flag", "src_als", "src_knn", "src_content",
              "n_sources"]
 ITEM = ["item_log_count", "item_log_pos_count", "item_recent_count", "item_mean_rating",
         "item_std_rating", "item_year", "item_age_at_last"]  # + genre_* columns
@@ -93,6 +93,8 @@ def build(cfg: Config, split: Split, stage: str, cand: pd.DataFrame, zvecs: np.n
     for name in ("als", "knn", "content"):
         X[f"{name}_score"] = cand[f"{name}_score"].astype(np.float32)
         X[f"{name}_logrank"] = np.log1p(cand[f"{name}_rank"]).astype(np.float32)
+    X["knn_full_score"] = cand["knn_full_score"].astype(np.float32)
+    X["content_full_score"] = cand["content_full_score"].astype(np.float32)
     X["popgenre_score"] = cand["popgenre_score"].astype(np.float32)
     X["popgenre_flag"] = cand["src_popgenre"].astype(np.float32)
     for name in ("als", "knn", "content"):

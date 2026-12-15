@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 
 import lightgbm as lgb
 import numpy as np
@@ -206,7 +207,7 @@ def run(cfg: Config) -> None:
     tag_names = shared["tag_names"]
     cb = lambda lc: ("<50" if lc < np.log1p(50) else "<500" if lc < np.log1p(500) else  # noqa: E731
                      "<5k" if lc < np.log1p(5000) else "5k+")
-    catalogue = [{"id": int(ids[r]), "title": movies["title_clean"][r],
+    catalogue = [{"id": int(ids[r]), "title": re.sub(r"\s*\([^)]*\)$", "", movies["title_clean"][r]).strip() or movies["title_clean"][r],
                   "year": None if np.isnan(yr[r]) else int(yr[r]), "genres": list(movies["genres_list"][r]),
                   "tags": [tag_names[t] for t, _ in shared["tag_items"][r][:5]],
                   "lc": float(Wt.lc[r]), "mr": float(Wt.mr[r]), "count": cb(Wt.lc[r]),

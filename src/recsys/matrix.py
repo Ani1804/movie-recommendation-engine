@@ -107,3 +107,11 @@ def evaluate_topk(topk: np.ndarray, users: np.ndarray, truth: csr_matrix, split:
 
 def scalar_metrics(res: dict) -> dict:
     return {k: v for k, v in res.items() if k != "per_user"}
+
+
+def recent_history(split: Split, stage: str, n: int = 10) -> csr_matrix:
+    """CSR of each user's last `n` positives before the label window (valid: train; test: train+valid)."""
+    inter = split.interactions()
+    p = inter[inter["is_pos"] & inter["split"].isin([0] if stage == "valid" else [0, 1])]
+    p = p.sort_values(["u", "ts"], kind="stable").groupby("u").tail(n)
+    return csr_matrix((np.ones(len(p), np.float32), (p["u"], p["i"])), shape=split.train.shape)

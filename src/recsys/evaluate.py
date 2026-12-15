@@ -43,7 +43,7 @@ def model_topk(cfg: Config, split: Split) -> dict[str, np.ndarray]:
     out = {"popularity": recommend(Popularity(recent_counts(split, 1, None)).score, users, th, 50)[0],
            "itemknn": recommend(m.knn.score, users, th, 50)[0],
            "als": recommend(m.als.score, users, th, 50)[0],
-           "content": recommend(m.content.score, users, th, 50)[0]}
+           "content": recommend(m.content_full.score, users, th, 50)[0]}
     del base
     ct = pd.read_parquet(art / "cands_test.parquet").sort_values("u", kind="stable").reset_index(drop=True)
     sc = np.load(art / "ranker_test_scores.npy")
