@@ -12,7 +12,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from recsys.config import Config, data_dir, load_config
+from recsys.config import Config, data_dir, load_config, report_dir
 from recsys.io import setup_logging, write_json
 
 log = logging.getLogger("split")
@@ -101,7 +101,7 @@ def run(cfg: Config) -> None:
         "density_train": len(train) / (n_u * n_i),
         "all_ratings_kept": len(ratings),
     }
-    write_json(cfg.path("reports") / "metrics" / "split_summary.json", summary)
+    write_json(report_dir(cfg) / "metrics" / "split_summary.json", summary)
     log.info("%s", summary)
 
 

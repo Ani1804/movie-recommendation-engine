@@ -17,3 +17,4 @@
 - **Windows.** Each interaction gets `window` 0/1/2 from the user's `t_valid` / `t_test`; features for validation labels use window 0, features for test use windows 0+1 (the refit protocol). `trainval_csr.npz` is the refit matrix.
 - **Matrix values** are binary 1.0; ALS applies alpha confidence itself.
 - **EDA UMAP** uses genre multi-hot in dev (no genome in ml-latest-small) and genome in the full run.
+- Content vectors: raw genome cosine was at random level (NDCG@10 0.0016 on ML-25M); mean-centring lifts it to ~0.035. Items without genome (269 of 12,126) get a zero vector rather than an imputed genre mean, which previously scored artificially high.

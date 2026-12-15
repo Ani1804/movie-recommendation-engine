@@ -9,7 +9,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from recsys.config import Config, data_dir, dataset_name, load_config
+from recsys.config import Config, data_dir, dataset_name, load_config, report_dir
 from recsys.io import setup_logging
 
 log = logging.getLogger("ingest")
@@ -94,7 +94,7 @@ def write_dictionary(cfg: Config, out) -> None:
     g = out / "genome.npy"
     if g.exists():
         lines += ["## genome", f"- matrix shape: {np.load(g, mmap_mode='r').shape} (float32)", ""]
-    (cfg.path("reports") / "data_dictionary.md").write_text("\n".join(lines))
+    (report_dir(cfg) / "data_dictionary.md").write_text("\n".join(lines))
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from recsys.config import Config, data_dir, dataset_name, load_config
+from recsys.config import Config, data_dir, dataset_name, load_config, report_dir
 from recsys.io import setup_logging
 
 log = logging.getLogger("eda")
@@ -19,7 +19,7 @@ C = "#2b6f77"
 
 
 def _save(fig, cfg: Config, name: str) -> None:
-    d = cfg.path("reports") / "figures"
+    d = report_dir(cfg) / "figures"
     d.mkdir(exist_ok=True)
     fig.tight_layout()
     fig.savefig(d / f"eda_{name}.png", dpi=130)
@@ -123,10 +123,10 @@ def run(cfg: Config) -> None:
 
     _umap(cfg, out, movies, rm, f)
     body = "\n".join(f"{i}. {t}" for i, t in enumerate(f, 1))
-    figs = sorted((cfg.path("reports") / "figures").glob("eda_*.png"))
+    figs = sorted((report_dir(cfg) / "figures").glob("eda_*.png"))
     md = [f"# Exploratory analysis ({dataset_name(cfg)})", "", "## Findings", "", body, "", "## Figures", ""]
     md += [f"![{p.stem}](figures/{p.name})" for p in figs]
-    (cfg.path("reports") / "eda.md").write_text("\n".join(md) + "\n")
+    (report_dir(cfg) / "eda.md").write_text("\n".join(md) + "\n")
     log.info("wrote %d figures", len(figs))
 
 
