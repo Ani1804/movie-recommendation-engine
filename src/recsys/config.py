@@ -49,3 +49,11 @@ def data_dir(cfg: Config, kind: str) -> Path:
     p = cfg.path(kind) / dataset_name(cfg)
     p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def report_dir(cfg: Config) -> Path:
+    """Committed reports come from the full run; dev runs write to the gitignored reports/dev."""
+    p = cfg.path("reports") / ("dev" if cfg.dev else "")
+    (p / "figures").mkdir(parents=True, exist_ok=True)
+    (p / "metrics").mkdir(parents=True, exist_ok=True)
+    return p
